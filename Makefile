@@ -5,7 +5,7 @@
 
 PY := .venv/bin/python
 
-.PHONY: data fetch build backtests test discovery alpha
+.PHONY: data fetch build backtests test discovery alpha perp strategy book
 
 # Alpha sandbox (Handoff #7): edit research/my_alpha.py, then run this
 alpha:
@@ -31,3 +31,14 @@ backtests:
 
 test:
 	$(PY) -m pytest tests/ -q
+
+# Handoff #9: costed market-neutral perp strategy
+perp:
+	$(PY) perp_fetch.py
+	$(PY) perp_build.py
+
+strategy:
+	$(PY) strategy_research.py
+
+book:
+	$(PY) generate_book.py
