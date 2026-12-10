@@ -88,3 +88,29 @@ def test_impact_grows_with_book_size():
     small = realism.simulate(close, tgt, uni, adv, vol, beta, fund, aum=1e6).costs.sum()
     big = realism.simulate(close, tgt, uni, adv, vol, beta, fund, aum=1e8).costs.sum()
     assert big > small * 3
+
+
+# --- iteration 2: hysteresis universe ------------------------------------------
+
+def test_hysteresis_stops_boundary_flicker():
+    from xmom import universe as U
+    idx = pd.date_range("2024-01-01", periods=8, freq="D")
+    adv = pd.DataFrame({"A": [5, 12, 9, 11, 7, 9, 4, 12]}, index=idx, dtype=float)
+    listed = pd.DataFrame(True, index=idx, columns=["A"])
+    m = U.hysteresis_universe(adv, listed, entry=10, exit=6)["A"].tolist()
+    # in at 12, stays through 9/11/7/9 (all >= 6), out at 4, back in at 12
+    assert m == [False, True, True, True, True, True, False, True]
+    single = (adv["A"] >= 10).tolist()
+    assert sum(a != b for a, b in zip(single, single[1:])) > sum(a != b for a, b in zip(m, m[1:]))
+
+
+def test_hysteresis_is_point_in_time():
+    from xmom import universe as U
+    rng = np.random.default_rng(1)
+    idx = pd.date_range("2024-01-01", periods=60, freq="D")
+    adv = pd.DataFrame(rng.uniform(0, 20, (60, 4)), index=idx, columns=list("ABCD"))
+    listed = pd.DataFrame(True, index=idx, columns=list("ABCD"))
+    full = U.hysteresis_universe(adv, listed, 10, 5)
+    for t in idx[::7]:
+        part = U.hysteresis_universe(adv.loc[:t], listed.loc[:t], 10, 5)
+        assert full.loc[t].equals(part.loc[t])

@@ -35,6 +35,28 @@ Usable-for-paper-trading decision rule (all four must hold, else "NOT USABLE"):
     (b) positive net return in >= 60% of playground walk-forward folds (13 weeks)
     (c) cost margin: playground net Sharpe still > 0 at 2x base trading costs
     (d) forward holdout is not a disaster: total return > -10% and maxDD > -15%
+
+ITERATION 1 RESULT (recorded in research/iter1/): NOT USABLE. Selected D55|2w|band0.5%,
+net Sharpe +0.64, 57% folds positive, forward -7.9%.
+
+ITERATION 2 PRE-REGISTRATION (committed before iteration 2 was run)
+-------------------------------------------------------------------
+Diagnosis of iteration 1 (cost decomposition, not a new backtest): impact was 63% of
+trading cost and 73% of impact came from coins with $10-50M ADV; 39% of turnover was
+forced exits on non-rebalance days, i.e. coins flickering across the single $10M
+liquidity threshold. Both are mechanism-level problems with standard fixes, so the
+only changes are:
+    universe  = hysteresis: enter at ADV >= entry, leave only below entry / 2
+    entry     in { $25M, $50M, $100M }
+    stride    in { 2, 4 }
+    sleeves   = [donchian_55] only (the blend lost on every iteration-1 config)
+    band      = 0.5% (iteration-1 winner, fixed)
+6 configs. Selection rule and decision rule (a)-(d) are UNCHANGED. Disclosure: the
+forward window was viewed once in iteration 1, so (d) is now a second look and no
+longer clean evidence; the clean test from here is forward paper trading, with the
+kill rule written in the report BEFORE the first paper book.
+
+Run:  python strategy_research.py --iter 2
 """
 
 from __future__ import annotations
@@ -49,6 +71,7 @@ import numpy as np
 import pandas as pd
 
 from xmom import config, engine, metrics, neutral, realism, regimes, strategy, validation
+from xmom import universe as universe_mod
 
 P = config.DATA_PROCESSED
 PLAY_END = pd.Timestamp("2024-12-31")
@@ -56,10 +79,22 @@ VAULT_START, VAULT_END = pd.Timestamp("2025-01-01"), pd.Timestamp("2026-07-02")
 FWD_START = pd.Timestamp("2026-07-03")
 WARMUP = 120
 BASE_AUM = 10_000_000
-GRID = [{"sleeves": s, "stride": k, "band": b}
+GRIDS = {
+    1: [{"sleeves": s, "stride": k, "band": b}
         for s in (["donchian_55"], ["donchian_55", "mom_accel_30"])
-        for k in (1, 2) for b in (0.0, 0.005)]
+        for k in (1, 2) for b in (0.0, 0.005)],
+    2: [{"sleeves": ["donchian_55"], "stride": k, "band": 0.005, "entry_adv": e}
+        for e in (25_000_000, 50_000_000, 100_000_000) for k in (2, 4)],
+}
+ITER = 2 if "--iter" in __import__("sys").argv and \
+    __import__("sys").argv[__import__("sys").argv.index("--iter") + 1] == "2" else 1
+GRID = GRIDS[ITER]
 REPORT = config.REPO_ROOT / "research" / "STRATEGY_REPORT.md"
+ITER1_SUMMARY = ("Iteration 1 (pre-registered, research/iter1/): plain $10M liquidity floor, "
+                 "8 configs; selected D55|2w|band0.5%; net Sharpe +0.64, 57% folds positive, "
+                 "forward holdout -7.9% (Sharpe -0.88): NOT USABLE. Diagnosis: impact was 63% of "
+                 "cost, concentrated in $10-50M ADV coins; 39% of turnover was forced exits from "
+                 "coins flickering across the threshold.")
 FROZEN = config.REPO_ROOT / "research" / "frozen_strategy.json"
 
 
@@ -81,11 +116,23 @@ def window(s: pd.Series, a, b=None) -> pd.Series:
     return s.loc[a:b] if b is not None else s.loc[a:]
 
 
-def run_cfg(D, risk, t0, cfg, cache, **kw):
-    key = (tuple(cfg["sleeves"]), cfg["stride"])
+def cfg_universe(D, cfg, cache):
+    """Iteration 1: the plain $10M screen. Iteration 2: hysteresis at entry / entry*0.5."""
+    if "entry_adv" not in cfg:
+        return D["universe"]
+    key = ("U", cfg["entry_adv"])
     if key not in cache:
-        cache[key] = strategy.build_targets(D["close"], D["universe"], risk, cfg, t0)
-    return realism.simulate(D["close"], cache[key], D["universe"], D["adv"], D["vol"],
+        cache[key] = universe_mod.hysteresis_universe(
+            D["adv"], D["close"].notna(), cfg["entry_adv"], cfg["entry_adv"] / 2)
+    return cache[key]
+
+
+def run_cfg(D, risk, t0, cfg, cache, **kw):
+    uni = cfg_universe(D, cfg, cache)
+    key = (tuple(cfg["sleeves"]), cfg["stride"], cfg.get("entry_adv"))
+    if key not in cache:
+        cache[key] = strategy.build_targets(D["close"], uni, risk, cfg, t0)
+    return realism.simulate(D["close"], cache[key], uni, D["adv"], D["vol"],
                             risk["betas"], D["funding"], band=cfg["band"], **kw)
 
 
@@ -123,7 +170,7 @@ def main():
                        "data_window": f"{t0.date()}..{PLAY_END.date()}", "gross_or_net": "net",
                        "sharpe": round(s["sharpe"], 4), "max_drawdown": round(s["maxdd"], 4),
                        "annual_turnover": round(turn, 4),
-                       "why_run": "Handoff 9 pre-registered grid (playground)"})
+                       "why_run": f"Handoff 9 iteration {ITER} pre-registered grid (playground)"})
         print(f"{strategy.label(cfg):<24} gross {g['sharpe']:+.2f}  net {s['sharpe']:+.2f}  "
               f"maxDD {s['maxdd']:+.1%}  turnover {turn:.0%}  "
               f"costs {rows[-1]['cost_drag']:.1%}/yr  funding {rows[-1]['funding_drag']:+.1%}/yr")
@@ -140,8 +187,7 @@ def main():
     def neighbours(c):
         out = []
         for g2 in GRID:
-            diff = sum([g2["sleeves"] != c["sleeves"], g2["stride"] != c["stride"],
-                        g2["band"] != c["band"]])
+            diff = sum(g2.get(k) != c.get(k) for k in ("sleeves", "stride", "band", "entry_adv"))
             if diff == 1:
                 out.append(g2)
         return out
@@ -190,12 +236,13 @@ def main():
     fwd_beta = float(fwd.cov(mkt.loc[fwd.index]) / mkt.loc[fwd.index].var()) if len(fwd) > 20 else np.nan
     btc_fwd = stats(mkt.loc[fwd.index])
     validation.append_trials([{
-        "run_id": f"H9_FORWARD_{pick['label']}", "strategy_family": "h9_mn_net",
+        "run_id": f"H9_FORWARD_iter{ITER}_{pick['label']}", "strategy_family": "h9_mn_net",
         "parameters": {**cfg, "aum": BASE_AUM, "panel": "perp_forward_holdout"},
         "data_window": f"{FWD_START.date()}..{end.date()} (FORWARD, single look)",
         "gross_or_net": "net", "sharpe": round(fs.get("sharpe", np.nan), 4),
         "max_drawdown": round(fs.get("maxdd", np.nan), 4), "annual_turnover": np.nan,
-        "why_run": "Handoff 9 forward holdout, frozen config, one look"}])
+        "why_run": ("Handoff 9 forward holdout, frozen config, one look" if ITER == 1 else
+                    "Handoff 9 iteration 2 forward window: SECOND look, disclosed")}])
 
     ps = stats(play)
     checks = {
@@ -208,7 +255,7 @@ def main():
     usable = all(checks.values())
     FROZEN.write_text(json.dumps({"config": cfg, "label": pick["label"], "aum_basis": BASE_AUM,
                                   "selected_on": f"{t0.date()}..{PLAY_END.date()}",
-                                  "usable_for_paper": usable}, indent=2))
+                                  "usable_for_paper": usable, "iteration": ITER}, indent=2))
 
     figures(base, t0, cap, sens, pick["label"])
     report(grid, pick, tied, nb, ps, stats(window(base.gross, t0, PLAY_END)), folds, fold_ret,
@@ -276,6 +323,10 @@ def report(grid, pick, tied, nb, ps, pg, folds, fold_ret, pos_frac, sens, nofund
              f"**{pick['label']}** (`research/frozen_strategy.json`). Research and paper only: "
              f"no keys, no orders, nothing deployed.")
     L.append("")
+    if ITER == 2:
+        L.append(f"> {ITER1_SUMMARY} Iteration 2 changes only the universe rule (hysteresis) and "
+                 f"cadence, pre-registered in `strategy_research.py` before it ran.")
+        L.append("")
     L.append("## 1. What the strategy is")
     L.append("")
     sl = " + ".join(pick["cfg"]["sleeves"])
@@ -290,9 +341,16 @@ def report(grid, pick, tied, nb, ps, pg, folds, fold_ret, pos_frac, sens, nofund
     L.append(f"- **Trading:** rebalance every {pick['cfg']['stride']} Monday close(s); no-trade band "
              f"{pick['cfg']['band']*100:.1f}% of NAV per name (hedge always re-solved); forced exit "
              f"when a coin leaves the universe.")
-    L.append("- **Instruments and universe:** Binance USDT-margined perpetuals; a coin is tradable "
-             "on a date only if its perp was listed and its trailing-30d median dollar volume was "
-             ">= $10M (point in time, delisted contracts included).")
+    ent = pick["cfg"].get("entry_adv")
+    if ent:
+        L.append(f"- **Instruments and universe:** Binance USDT-margined crypto perpetuals (equity, "
+                 f"commodity, FX and index perps excluded). A coin ENTERS the universe when its "
+                 f"trailing-30d median dollar volume reaches ${ent/1e6:,.0f}M and LEAVES only below "
+                 f"${ent/2e6:,.0f}M (hysteresis, point in time, delisted contracts included).")
+    else:
+        L.append("- **Instruments and universe:** Binance USDT-margined crypto perpetuals; a coin is "
+                 "tradable on a date only if its perp was listed and its trailing-30d median dollar "
+                 "volume was >= $10M (point in time, delisted contracts included).")
     L.append("- **Costs charged:** 5 bps taker fee + liquidity-tiered half-spread (0.5 to 6 bps) + "
              "square-root impact 0.5 x daily vol x sqrt(trade / ADV) at a $10M book, and the "
              "actual 8-hourly funding each position paid or received.")
@@ -366,8 +424,9 @@ def report(grid, pick, tied, nb, ps, pg, folds, fold_ret, pos_frac, sens, nofund
     L.append(f"- **Vault era {VAULT_START.date()} to {VAULT_END.date()} (previously viewed once in "
              f"Handoff #8, so NOT clean):** net Sharpe {fmt(vs.get('sharpe'))}, total "
              f"{fmt(vs.get('total'), True)}, maxDD {fmt(vs.get('maxdd'), True)}.")
-    L.append(f"- **Forward holdout {FWD_START.date()} to {end.date()} (never viewed; one look, "
-             f"frozen config only):** net Sharpe {fmt(fs.get('sharpe'))}, total "
+    fwd_tag = ("never viewed; one look, frozen config only" if ITER == 1 else
+               "SECOND look: this window was viewed once in iteration 1, so it is no longer clean")
+    L.append(f"- **Forward window {FWD_START.date()} to {end.date()} ({fwd_tag}):** net Sharpe {fmt(fs.get('sharpe'))}, total "
              f"{fmt(fs.get('total'), True)}, maxDD {fmt(fs.get('maxdd'), True)}, realized beta "
              f"{fwd_beta:+.3f}, over {fs.get('n_days')} days. BTC over the same window: total "
              f"{fmt(btc_fwd.get('total'), True)}, maxDD {fmt(btc_fwd.get('maxdd'), True)}.")
@@ -382,7 +441,24 @@ def report(grid, pick, tied, nb, ps, pg, folds, fold_ret, pos_frac, sens, nofund
     L.append("")
     L.append(f"**{'USABLE FOR PAPER TRADING' if usable else 'NOT USABLE'}.**")
     L.append("")
-    L.append("## 7. How to use it")
+    L.append("## 7. Paper-trading protocol and kill rule (written before the first paper book)")
+    L.append("")
+    L.append("No clean historical holdout remains, so the real out-of-sample test is forward paper "
+             "trading. Protocol, fixed now:")
+    L.append("")
+    L.append(f"1. Every rebalance Monday (cadence: every {pick['cfg']['stride']} weeks) run `make perp && "
+             "make book` after the 00:00 UTC close and record the target book.")
+    L.append("2. Track the paper book with the same cost and funding model as this backtest; "
+             "log every book and the realized P&L in `research/paper_log.csv`.")
+    L.append("3. **Kill (stop paper trading, return to research) if any of:** paper drawdown "
+             "worse than -15%; 26-week paper Sharpe below -1.0; realized beta to BTC outside "
+             "+/-0.25 over any 13 weeks; or a cost-per-turnover more than 1.5x the model.")
+    L.append("4. **Graduate (eligible for a capital decision, owner's call) only after** 52 weeks "
+             "of paper trading with net Sharpe >= 0.5 and no kill trigger. With ~52 weekly "
+             "observations the Sharpe standard error is ~1.0, so even graduation is evidence, "
+             "not proof.")
+    L.append("")
+    L.append("## 8. How to use it")
     L.append("")
     L.append("```bash")
     L.append("make perp            # refresh perp prices + funding, rebuild panels")
@@ -395,10 +471,14 @@ def report(grid, pick, tied, nb, ps, pg, folds, fold_ret, pos_frac, sens, nofund
              "signal: placing orders, sizing real capital, and venue/margin choices are outside "
              "this project's hard stop.")
     L.append("")
-    L.append("## 8. Limitations")
+    L.append("## 9. Limitations")
     L.append("")
     L.append("- **Statistics:** one market cycle of perp history; the DSR above is the honest "
-             "multiple-testing view, and the forward holdout is short.")
+             "multiple-testing view, and the forward window is short"
+             + (" and, for iteration 2, no longer clean." if ITER == 2 else "."))
+    L.append("- **Two iterations:** iteration 2 was designed after seeing iteration 1 fail. "
+             "Its changes are mechanism-level (liquidity buffer, cadence), but the act of "
+             "iterating is itself a degree of freedom the ledger counts in K.")
     L.append("- **Cost model is a model:** fee and funding are real; spread tiers and the impact "
              "coefficient are standard assumptions, not measured fills. The cost multiplier table "
              "shows how much error the result tolerates.")

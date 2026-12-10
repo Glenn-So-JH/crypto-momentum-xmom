@@ -51,7 +51,10 @@ def build_targets(close, universe, risk, cfg: dict, t0: pd.Timestamp) -> pd.Data
 def label(cfg: dict) -> str:
     short = {"donchian_55": "D55", "mom_accel_30": "ACC", "sharpe_mom_30": "SHM"}
     sl = "+".join(short.get(s, s) for s in cfg["sleeves"])
-    return f"{sl}|{cfg['stride']}w|band{cfg['band']*100:.1f}%"
+    lab = f"{sl}|{cfg['stride']}w|band{cfg['band']*100:.1f}%"
+    if cfg.get("entry_adv"):
+        lab += f"|in${cfg['entry_adv']/1e6:.0f}M"
+    return lab
 
 
 def frozen_strategy() -> dict:

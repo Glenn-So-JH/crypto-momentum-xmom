@@ -13,6 +13,7 @@ in tests/ asserts exactly that point-in-time property.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from . import config
@@ -73,3 +74,27 @@ def current_members(members: pd.DataFrame) -> list[str]:
 def membership_counts(members: pd.DataFrame) -> pd.Series:
     """How many coins were tradable on each date (a liquidity-breadth time series)."""
     return members.sum(axis=1).rename("n_members")
+
+
+def hysteresis_universe(adv: pd.DataFrame, listed: pd.DataFrame, entry: float, exit: float) -> pd.DataFrame:
+    """
+    Point-in-time membership with a liquidity buffer (Handoff #9 iteration 2).
+
+    A coin ENTERS when its trailing ADV reaches `entry` and LEAVES only when ADV falls
+    below `exit` (< entry). Coins hovering near a single threshold otherwise flicker in
+    and out, forcing a sale and a rebuy each time: in iteration 1 that boundary churn was
+    39% of all turnover. State depends only on today's ADV and yesterday's membership,
+    so the mask is strictly trailing.
+    """
+    if not exit < entry:
+        raise ValueError("exit threshold must be below entry threshold")
+    a = adv.reindex(index=listed.index, columns=listed.columns).to_numpy()
+    lst = listed.fillna(False).to_numpy().astype(bool)
+    out = np.zeros_like(lst)
+    prev = np.zeros(lst.shape[1], dtype=bool)
+    for i in range(lst.shape[0]):
+        ai = np.nan_to_num(a[i], nan=0.0)
+        cur = lst[i] & ((ai >= entry) | (prev & (ai >= exit)))
+        out[i] = cur
+        prev = cur
+    return pd.DataFrame(out, index=listed.index, columns=listed.columns)
