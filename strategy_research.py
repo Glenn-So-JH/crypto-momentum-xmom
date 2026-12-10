@@ -255,7 +255,9 @@ def main():
     usable = all(checks.values())
     FROZEN.write_text(json.dumps({"config": cfg, "label": pick["label"], "aum_basis": BASE_AUM,
                                   "selected_on": f"{t0.date()}..{PLAY_END.date()}",
-                                  "usable_for_paper": usable, "iteration": ITER}, indent=2))
+                                  "usable_for_paper": usable, "iteration": ITER,
+                                  "schedule_anchor": str(t0.date()), "warmup_days": WARMUP},
+                                 indent=2))
 
     figures(base, t0, cap, sens, pick["label"])
     report(grid, pick, tied, nb, ps, stats(window(base.gross, t0, PLAY_END)), folds, fold_ret,
@@ -269,7 +271,7 @@ def main():
     print(f"capacity (Sharpe by AUM): {', '.join(f'${k/1e6:.0f}M {v:+.2f}' for k, v in cap.items())}")
     print(f"DSR {dsr['dsr']:.3f} at K={k_total} -> {dsr['verdict']}")
     print(f"vault era (seen): Sharpe {vs.get('sharpe', np.nan):+.2f}, total {vs.get('total', np.nan):+.1%}")
-    print(f"FORWARD (unseen, one look): Sharpe {fs.get('sharpe', np.nan):+.2f}, "
+    print(f"FORWARD ({'unseen, one look' if ITER == 1 else 'SECOND look, not clean'}): Sharpe {fs.get('sharpe', np.nan):+.2f}, "
           f"total {fs.get('total', np.nan):+.1%}, maxDD {fs.get('maxdd', np.nan):+.1%}, "
           f"beta {fwd_beta:+.3f}, {fs.get('n_days')} days")
     for k, v in checks.items():
@@ -284,7 +286,7 @@ def figures(base, t0, cap, sens, lab):
         eq = (1 + window(s, t0)).cumprod()
         ax.plot(eq, label=name, linewidth=lw, color=c)
     ax.axvspan(VAULT_START, VAULT_END, color="#f0efec", zorder=0, label="vault era (previously viewed)")
-    ax.axvspan(FWD_START, base.net.index[-1], color="#cde2fb", zorder=0, label="forward holdout (unseen)")
+    ax.axvspan(FWD_START, base.net.index[-1], color="#cde2fb", zorder=0, label="forward holdout (unseen)" if ITER == 1 else "forward window (second look)")
     ax.set_yscale("log")
     ax.set_title(f"Frozen strategy {lab}: market-neutral perp book, equity (start = 1.0)", loc="left")
     ax.grid(True, alpha=0.3)

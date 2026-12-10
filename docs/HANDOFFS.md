@@ -114,3 +114,17 @@ These numbers matter: the architect will use your real spreads and fees to set t
 
 ### WS-D result note (Claude Code, 2026-07-03)
 **Status: DONE, with the headline prediction falsified and recorded.** Combined book (equal capital over the two vol-targeted sleeves): gross Sharpe +1.13, vol 13.2%, maxDD -13.0% (shallowest in the stable), beta +0.012, turnover netting 1,667% vs 2,056% sleeve mean. The brief's expected result (combined Sharpe > best individual) did NOT hold: +1.13 vs donchian_55's +1.38, because at rho 0.22 the weaker sleeve needed ~+0.78 Sharpe to pay its way and brought +0.30. The blend's real wins: positive Sharpe in BOTH regimes (bull +1.30, bear +0.93; first non-bull-conditional result in the project) and the best Calmar. Validation: 17/23 positive folds; DSR 0.655 at K=79 TOTAL ledger trials (indistinguishable from selection noise, stated); VAULT single look spent: Sharpe +0.49, +5.9% total, maxDD -12.0%, beta -0.010 over 548 days (disaster check passed, no certification claimed). Deliverable: research/ALPHA_RESEARCH_REPORT.md + 4 figures. Note: WS-C and WS-D share one commit because the report artifact spans both; every other workstream committed separately per the brief.
+
+---
+
+## Handoff #9 run (self-directed, owner request "continue until usable")  -  2026-12-10  -  Realism, strategy freeze, paper trading
+
+### Result note (Claude Code, 2026-12-10)
+**Status: DONE. Frozen strategy USABLE FOR PAPER TRADING under its pre-registered rule; not a capital recommendation.**
+- Data: Binance USDT-M perps (931 archived symbols, 680 crypto after excluding 251 non-crypto perps by Binance's own underlyingType), daily klines + actual funding, 2020-01-01 to 2026-12-08.
+- Realism: xmom/realism.py drift-aware simulator; fee 5 bps + tiered spread + sqrt impact at $10M; real funding; bands with hedge re-solve. 98 tests green.
+- Iteration 1 (pre-registered, commit 71dcdb4): 8 configs, NOT USABLE (net Sharpe +0.64, 57% folds, forward -7.9%). Archived in research/iter1/.
+- Iteration 2 (pre-registered after a cost decomposition, commit 020528d): hysteresis universe x cadence, 6 configs. Selected D55|2w|band0.5%|in$25M: net Sharpe +0.91 (gross 1.20), CAGR +19.5%, maxDD -38.9%, beta +0.027, 64% folds positive, Sharpe +0.54 at 2x costs. All four checks pass.
+- Honest limits: DSR 0.390 at K=96 (indistinguishable from selection noise); forward window -5.1% (second look, not clean); capacity ~$50M; bear-regime Sharpe ~0 and a -31% net year in 2022.
+- Usable tooling: `make perp`, `make book [SAVE=1]`, `make paper`, `make strategy`. Generator reproduces backtest targets to 5e-7. Kill rule and graduation rule written before the first paper book. First paper rebalance: 2026-12-21.
+- Hard stop respected: no keys, no orders, nothing deployed.

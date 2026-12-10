@@ -5,7 +5,7 @@
 
 PY := .venv/bin/python
 
-.PHONY: data fetch build backtests test discovery alpha perp strategy book
+.PHONY: data fetch build backtests test discovery alpha perp strategy book paper
 
 # Alpha sandbox (Handoff #7): edit research/my_alpha.py, then run this
 alpha:
@@ -38,7 +38,12 @@ perp:
 	$(PY) perp_build.py
 
 strategy:
-	$(PY) strategy_research.py
+	$(PY) strategy_research.py --iter 2
 
+# make book            -> monitoring book as of the latest close
+# make book SAVE=1     -> also file it as a paper book (scheduled rebalance days only)
 book:
-	$(PY) generate_book.py
+	$(PY) generate_book.py $(if $(SAVE),--save,)
+
+paper:
+	$(PY) paper_track.py

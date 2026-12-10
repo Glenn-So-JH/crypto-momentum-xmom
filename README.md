@@ -43,6 +43,20 @@ make test        # engine sanity, look-ahead guards, 50+ unit tests
 make backtests   # Stage C ladder + Phase 2 head-to-head, reports into research/
 ```
 
+## The frozen strategy (Handoff #9)
+Market-neutral crypto momentum on Binance USDT-M perps: a 55-day Donchian channel
+signal, cross-sectionally z-scored, inverse-vol sized, BTC-beta hedged, 15% vol target,
+rebalanced every 2 weeks with a hysteresis liquidity universe. Costed with real fees,
+spread, square-root impact and actual funding. Full write-up:
+[research/STRATEGY_REPORT.md](research/STRATEGY_REPORT.md). Status: paper trading only.
+
+```bash
+make perp            # refresh perp prices + funding (public data, no keys)
+make book            # today's target book (paper signal, not an order)
+make book SAVE=1     # on a scheduled rebalance: file it as a paper book
+make paper           # replay paper books through the cost model, check the kill rule
+```
+
 ## Ground rules
 - **Earn complexity.** A transparent baseline exists before anything advanced.
 - **Backtests are guilty until proven innocent.** Model costs, validate out-of-sample, count how many variants are tested.
@@ -50,6 +64,8 @@ make backtests   # Stage C ladder + Phase 2 head-to-head, reports into research/
 - **Log everything.** Every session gets a `PROGRESS_LOG.md` entry; every live decision and fill is logged.
 
 ## Status
-Phase 1, Stage 1A complete: trustworthy 2-year daily dataset for ~22 Kraken USD pairs, with a
-point-in-time liquidity screen and a data-quality note (`research/phase1a_data_quality.md`). Next:
-Stage 1B, the vectorized backtest engine and its sanity + look-ahead tests. See the progress log.
+Handoff #9 complete (2026-12-10): a frozen, costed, market-neutral strategy that passes its
+pre-registered decision rule and is now in forward paper trading (first paper rebalance
+2026-12-21). Not statistically distinguishable from selection noise yet (DSR 0.39); no
+capital decision until a year of paper results. See the progress log and
+research/STRATEGY_REPORT.md.

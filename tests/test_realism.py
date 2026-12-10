@@ -114,3 +114,31 @@ def test_hysteresis_is_point_in_time():
     for t in idx[::7]:
         part = U.hysteresis_universe(adv.loc[:t], listed.loc[:t], 10, 5)
         assert full.loc[t].equals(part.loc[t])
+
+
+# --- paper trading: books and kill rule ----------------------------------------
+
+def test_load_books_roundtrip(tmp_path):
+    from xmom import paper
+    for d, wa in (("2026-12-21", 0.10), ("2027-01-04", -0.05)):
+        (tmp_path / f"book_{d}.csv").write_text(
+            "# PAPER SIGNAL, NOT AN ORDER\nasset,perp,side,weight\n"
+            f"A,AUSDT,X,{wa}\nBTC,BTCUSDT,X,-0.02\n")
+    t = paper.load_books(tmp_path)
+    assert list(t.index) == [pd.Timestamp("2026-12-21"), pd.Timestamp("2027-01-04")]
+    assert t.loc["2027-01-04", "A"] == pytest.approx(-0.05)
+
+
+def test_kill_rule_fires_on_drawdown_and_beta():
+    from xmom import paper
+    idx = pd.date_range("2026-01-01", periods=200, freq="D")
+    rng = np.random.default_rng(0)
+    m = pd.Series(rng.normal(0, 0.03, 200), index=idx)
+    calm = pd.Series(rng.normal(0.0005, 0.005, 200), index=idx)
+    k = paper.kill_check(calm, m)
+    assert not k["killed"]
+    crash = calm.copy()
+    crash.iloc[100:110] = -0.03                          # ~-26% drawdown
+    assert paper.kill_check(crash, m)["drawdown"][1]
+    leaky = 0.6 * m + calm                               # beta ~0.6 to the market
+    assert paper.kill_check(leaky, m)["beta_13w"][1]
