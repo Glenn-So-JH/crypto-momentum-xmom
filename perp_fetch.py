@@ -148,7 +148,29 @@ def top_up_funding(results: list[dict]) -> int:
     return n
 
 
+def classify_noncrypto() -> dict[str, list[str]]:
+    """
+    Binance lists tokenized equities, commodities, FX and index perps alongside crypto.
+    Its exchangeInfo `underlyingType` labels them; anything not COIN is excluded from the
+    crypto universe downstream. Saved to data/processed/perp_noncrypto.json.
+    """
+    import ccxt
+    ex = ccxt.binanceusdm()
+    ex.load_markets()
+    non: dict[str, list[str]] = {}
+    for m in ex.markets.values():
+        if m.get("quote") == "USDT" and m.get("swap"):
+            ut = m["info"].get("underlyingType")
+            if ut != "COIN":
+                non.setdefault(str(ut), []).append(m["base"])
+    (config.DATA_PROCESSED / "perp_noncrypto.json").write_text(json.dumps(non, indent=1))
+    return non
+
+
 def main():
+    non = classify_noncrypto()
+    print(f"non-crypto perps (excluded downstream): {sum(len(v) for v in non.values())} "
+          f"across {sorted(non)}")
     bases = enumerate_bases()
     print(f"USDT-M perp symbols in archive (after exclusions): {len(bases)}")
     results, errors = [], []

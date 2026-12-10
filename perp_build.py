@@ -17,6 +17,8 @@ Run:  python perp_build.py
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pandas as pd
 
@@ -28,9 +30,21 @@ PERP_MIN_ADV = 10_000_000
 PERP_SPLITS: dict[str, list[str]] = {}
 
 
+def noncrypto() -> set[str]:
+    path = config.DATA_PROCESSED / "perp_noncrypto.json"
+    if not path.exists():
+        raise FileNotFoundError("perp_noncrypto.json missing: run perp_fetch.py first")
+    return {b for names in json.loads(path.read_text()).values() for b in names}
+
+
 def main():
+    exclude = noncrypto()
     closes, qv, fund = {}, {}, {}
+    skipped = 0
     for p in sorted(RAW.glob("*.parquet")):
+        if p.stem in exclude:
+            skipped += 1
+            continue
         f = pd.read_parquet(p)
         parts = quality.split_on_halts(f, p.stem, gap_days=30, split_dates=PERP_SPLITS.get(p.stem))
         for name, seg in parts.items():
@@ -63,6 +77,7 @@ def main():
     counts = universe.sum(axis=1)
     by_year = counts.groupby(counts.index.year).median().astype(int).to_dict()
     cover = funding.notna().sum().sum() / close.notna().sum().sum()
+    print(f"excluded {skipped} non-crypto perps (equities, commodities, FX, indices)")
     print(f"assets {close.shape[1]}, panel {close.index[0].date()} -> {close.index[-1].date()} "
           f"({len(close)} days)")
     print(f"universe breadth (median/day by year): {by_year}")
