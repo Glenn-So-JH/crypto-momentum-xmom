@@ -61,7 +61,7 @@ def frozen_strategy() -> dict:
     """The config chosen by the pre-registered rule in strategy_research.py. Written to
     research/frozen_strategy.json by that script; never edit it by hand."""
     import json
-    path = config.REPO_ROOT / "research" / "frozen_strategy.json"
+    path = config.REPO_ROOT / "archive" / "research" / "frozen_strategy.json"
     if not path.exists():
         raise FileNotFoundError("No frozen strategy yet: run `make strategy` first.")
     return json.loads(path.read_text())

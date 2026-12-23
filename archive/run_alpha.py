@@ -31,7 +31,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from research import my_alpha as alpha_module
+import my_alpha as alpha_module
 from xmom import config, engine, metrics, regimes, strategies, validation
 
 PROBE_HIDE_DAYS = 70  # look-ahead probe hides this many trailing days
