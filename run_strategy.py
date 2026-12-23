@@ -1,7 +1,8 @@
 """
 run_strategy.py  -  strategy v2, start to finish. Design: research/PREREGISTRATION_V2.md.
 
-    python run_strategy.py
+    python run_strategy.py             # ~20 seconds
+    python run_strategy.py --placebo   # 120 scrambled-signal runs, ~1 minute
 
   1. score each signal alone on the development period, apply the keep rule
   2. combine the kept signals at equal weight; score development, then test, once
@@ -14,6 +15,7 @@ the charts and the write-up. Runs are logged once each in research/TRIALS_LEDGER
 from __future__ import annotations
 
 import json
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -58,7 +60,7 @@ def run(job: dict) -> dict:
 def stats(r: simulate.Result, a: str, b: str | None = None) -> dict:
     net, px = r.net.loc[a:b], r.price.loc[a:b]
     yrs = len(net) / 365
-    return {"sharpe": metrics.sharpe(net), "sharpe_before_costs": metrics.sharpe(px),
+    return {"sharpe": metrics.sharpe(net), "sharpe_price_only": metrics.sharpe(px),
             "ann_return": float(net.mean() * 365), "cagr": metrics.cagr(net),
             "vol": metrics.ann_vol(net), "max_dd": metrics.max_drawdown(net),
             "total": metrics.total_return(net), "turnover": float(r.turnover.loc[a:b].sum() / yrs),
@@ -78,7 +80,7 @@ def bootstrap_sharpe(x: pd.Series, block: int = 20, n: int = 5000, seed: int = 0
 
 def regress(y: pd.Series, X: pd.DataFrame, lags: int = 10) -> dict:
     """OLS with Newey-West t-statistics; alpha annualised."""
-    d = pd.concat([y.rename("y"), X], axis=1).dropna()
+    d = X.assign(y=y.reindex(X.index)).dropna()
     A = np.column_stack([np.ones(len(d)), d[X.columns]])
     inv = np.linalg.inv(A.T @ A)
     b = inv @ A.T @ d["y"].to_numpy()
@@ -91,6 +93,29 @@ def regress(y: pd.Series, X: pd.DataFrame, lags: int = 10) -> dict:
     t = b / np.sqrt(np.diag(inv @ S @ inv))
     return {"alpha_ann": float(b[0] * 365), "alpha_t": float(t[0]), "r2": float(1 - e.var() / d["y"].var()),
             "betas": {c: [float(b[i + 1]), float(t[i + 1])] for i, c in enumerate(X.columns)}}
+
+
+def placebo_run(seed: int) -> tuple[float, float]:
+    """The full pipeline with every coin's signals reassigned to a random other coin."""
+    if not _G:
+        _init()
+    P, cols = _G["P"], _G["P"]["close"].columns
+    perm = np.random.default_rng(seed).permutation(len(cols))
+    fake = {k: pd.DataFrame(v.to_numpy()[:, perm], index=v.index, columns=cols) for k, v in _G["sig"].items()}
+    uni = universe_mod.hysteresis_universe(P["adv"], P["close"].notna(), ENTRY, ENTRY / 2)
+    D = book.desired_book(P, uni, sig=fake, betas=_G["betas"])
+    r = simulate.simulate(P, D, pd.Timestamp(START), aum=AUM)
+    return metrics.sharpe(r.net), metrics.sharpe(r.net.loc[TEST_START:])
+
+
+def placebo(n: int = 120) -> None:
+    with ProcessPoolExecutor(max_workers=6, initializer=_init) as ex:
+        d = pd.DataFrame(list(ex.map(placebo_run, range(n))), columns=["full", "test"])
+    d.round(4).to_csv(OUT / "placebo.csv", index_label="seed")
+    real = json.loads((OUT / "results.json").read_text())["combined"]
+    for k in d:
+        print(f"placebo {k}: mean {d[k].mean():+.2f}, sd {d[k].std():.2f}, best of {n} {d[k].max():+.2f}; "
+              f"strategy {real[k]['sharpe']:+.2f}, beaten by {(d[k] >= real[k]['sharpe']).sum()}")
 
 
 def log_once(rows: list[dict]) -> int:
@@ -152,7 +177,14 @@ def main() -> None:
            for k, (a, b) in periods.items()}
 
     nets = pd.DataFrame({s: solo[s].net for s in all4})
-    q = lambda r: {k: stats(r, *v)["sharpe"] for k, v in periods.items()}
+    q = lambda r: {k: {m: stats(r, *v)[m] for m in ("sharpe", "ann_return", "vol")}
+                   for k, v in periods.items()}
+    # does the funding income depend on timing or on a few extreme prints?
+    net_with = lambda f: {k: metrics.sharpe((C.price - C.cost - f).loc[a:b]) for k, (a, b) in periods.items()}
+    Fd = P["funding"].reindex(W1.index).fillna(0.0)
+    checks = {"funding earned one day late": net_with((C.weights.shift(2) * Fd).sum(axis=1)),
+              "funding capped at 0.3% a day": net_with((W1 * Fd.clip(-0.003, 0.003)).sum(axis=1)),
+              "no funding at all": net_with(0.0)}
     out = {
         "as_of": str(C.net.index[-1].date()), "kept": kept, "trials": len(L),
         "signals": {s: three(solo[s]) for s in all4},
@@ -165,6 +197,7 @@ def main() -> None:
                              "sharpe": metrics.sharpe(g)} for y, g in C.net.groupby(C.net.index.year)},
         "factors": {k: regress(C.net.loc[a:b], F) for k, (a, b) in periods.items()},
         "sensitivity": {f"{n}/{t}": q(r) for n, sims in res.items() for t, r in sims.items()},
+        "checks": checks,
         "exposure": {"gross": float(C.weights.abs().sum(axis=1).mean()),
                      "net": float(C.weights.sum(axis=1).mean()),
                      "names": float((C.weights.abs() > 1e-4).sum(axis=1).mean()),
@@ -183,16 +216,14 @@ def main() -> None:
                   **{f"net_{s}": solo[s].net for s in all4}}).round(7).to_csv(OUT / "daily.csv", index_label="date")
     C.weights.iloc[[-1]].T.pipe(lambda d: d[d.iloc[:, 0].abs() > 1e-4]).round(5).to_csv(OUT / "latest_weights.csv")
 
-    show = lambda n, s: print(f"{n:<16} dev {s['dev']['sharpe']:+.2f} (before costs {s['dev']['sharpe_before_costs']:+.2f})"
+    show = lambda n, s: print(f"{n:<16} dev {s['dev']['sharpe']:+.2f} (price moves only {s['dev']['sharpe_price_only']:+.2f})"
                               f"  test {s['test']['sharpe']:+.2f}  turnover {s['full']['turnover']:.1f}x")
     for s in all4:
         show(s, out["signals"][s])
     show("COMBINED", out["combined"])
-    print(json.dumps({k: out[k] for k in ("combined", "ci90", "deflated_sharpe", "factors", "sensitivity",
-                                          "exposure", "coins", "legs", "by_year", "worst_days", "trials")},
-                     indent=None, default=float))
-    print(nets.corr().round(2).to_string())
+    print("90% intervals", {k: [round(x, 2) for x in v] for k, v in out["ci90"].items()},
+          " deflated Sharpe", {k: round(v, 2) for k, v in dsr.items()}, f"({len(L)} trials)")
 
 
 if __name__ == "__main__":
-    main()
+    placebo() if "--placebo" in sys.argv else main()

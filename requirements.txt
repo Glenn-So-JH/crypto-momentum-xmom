@@ -1,17 +1,7 @@
-# Core
-ccxt
-pandas
 numpy
+pandas
 pyarrow
-
-# Research / plotting
+requests
+ccxt
 matplotlib
-jupyter
-
-# Config / secrets
-python-dotenv
-
-# Testing
 pytest
-
-# (Add vectorbt or others later, once a hand-rolled backtest exists)

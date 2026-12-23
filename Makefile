@@ -1,49 +1,30 @@
-# XMom reproducibility entry points (MASTER_BRIEF final deliverable):
-#   make data       rebuilds the full dataset from public APIs (fetch + clean + screen)
-#   make backtests  runs every registered backtest (Stage C ladder + Phase 2 if present)
-#   make test       runs the unit-test suite the gates depend on
-
+# Market-neutral crypto strategy: every number in the report comes from these commands.
 PY := .venv/bin/python
+.PHONY: setup data costs strategy placebo report forward test all
 
-.PHONY: data fetch build backtests test discovery alpha perp strategy book paper
+setup:            ## virtual environment and dependencies
+	python3 -m venv .venv && $(PY) -m pip install -q -r requirements.txt
 
-# Alpha sandbox (Handoff #7): edit research/my_alpha.py, then run this
-alpha:
-	$(PY) run_alpha.py
-
-data: fetch build
-
-# Discovery dataset (Handoff #7): broad Binance-only panel for signal discovery
-discovery:
-	$(PY) discovery_fetch.py
-	$(PY) discovery_build.py
-	$(PY) discovery_baselines.py
-
-fetch:
-	$(PY) phase1_fetch_data.py
-
-build:
-	$(PY) phase1_build_universe.py
-
-backtests:
-	$(PY) phase1_run_ladder.py
-	@if [ -f phase2_run.py ]; then $(PY) phase2_run.py; fi
-
-test:
-	$(PY) -m pytest tests/ -q
-
-# Handoff #9: costed market-neutral perp strategy
-perp:
+data:             ## public Binance archive, ~15 minutes, no account or keys
 	$(PY) perp_fetch.py
 	$(PY) perp_build.py
 
-strategy:
-	$(PY) strategy_research.py --iter 2
+costs:            ## measure spreads and adverse selection from tick data, ~1 minute
+	$(PY) microstructure.py
 
-# make book            -> monitoring book as of the latest close
-# make book SAVE=1     -> also file it as a paper book (scheduled rebalance days only)
-book:
-	$(PY) generate_book.py $(if $(SAVE),--save,)
+strategy:         ## the backtest, sensitivities and attribution, ~20 seconds
+	$(PY) run_strategy.py
 
-paper:
-	$(PY) paper_track.py
+placebo:          ## 120 scrambled-signal runs, ~1 minute
+	$(PY) run_strategy.py --placebo
+
+report:           ## charts, web page and PDF
+	$(PY) make_report.py
+
+forward:          ## save today's target book and score every saved one
+	$(PY) forward.py
+
+test:
+	$(PY) -m pytest tests -q
+
+all: data costs strategy placebo report

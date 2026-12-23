@@ -96,3 +96,53 @@ date,run_id,strategy_family,parameters,data_window,gross_or_net,sharpe,max_drawd
 2026-12-10,H9_D55|2w|band0.5%|in$100M,h9_mn_net,"{""aum"": 10000000, ""band"": 0.005, ""costs"": ""fee5+tier+sqrt"", ""entry_adv"": 100000000, ""funding"": ""actual"", ""panel"": ""perp_playground"", ""sleeves"": [""donchian_55""], ""stride"": 2}",2020-05-04..2024-12-31,net,0.3547,-0.3071,12.0456,Handoff 9 iteration 2 pre-registered grid (playground)
 2026-12-10,H9_D55|4w|band0.5%|in$100M,h9_mn_net,"{""aum"": 10000000, ""band"": 0.005, ""costs"": ""fee5+tier+sqrt"", ""entry_adv"": 100000000, ""funding"": ""actual"", ""panel"": ""perp_playground"", ""sleeves"": [""donchian_55""], ""stride"": 4}",2020-05-04..2024-12-31,net,-0.1267,-0.5303,8.3252,Handoff 9 iteration 2 pre-registered grid (playground)
 2026-12-10,H9_FORWARD_iter2_D55|2w|band0.5%|in$25M,h9_mn_net,"{""aum"": 10000000, ""band"": 0.005, ""entry_adv"": 25000000, ""panel"": ""perp_forward_holdout"", ""sleeves"": [""donchian_55""], ""stride"": 2}","2026-07-03..2026-12-08 (FORWARD, single look)",net,-0.5776,-0.1024,nan,"Handoff 9 iteration 2 forward window: SECOND look, disclosed"
+2026-12-23,V2_trend_dev,v2,"{""id"": ""trend""}",2020-06-01..2024-12-31,net,0.8523,-0.2388,12.6834,v2 pre-registered single signal
+2026-12-23,V2_trend_test,v2,"{""id"": ""trend""}",2025-01-01..2026-12-21,net,1.2294,-0.13,11.1363,v2 pre-registered single signal
+2026-12-23,V2_carry_dev,v2,"{""id"": ""carry""}",2020-06-01..2024-12-31,net,0.6034,-0.2349,12.4876,v2 pre-registered single signal
+2026-12-23,V2_carry_test,v2,"{""id"": ""carry""}",2025-01-01..2026-12-21,net,-0.7667,-0.3166,6.3533,v2 pre-registered single signal
+2026-12-23,V2_flow_dev,v2,"{""id"": ""flow""}",2020-06-01..2024-12-31,net,1.2615,-0.1693,12.5812,v2 pre-registered single signal
+2026-12-23,V2_flow_test,v2,"{""id"": ""flow""}",2025-01-01..2026-12-21,net,2.0067,-0.0991,13.3849,v2 pre-registered single signal
+2026-12-23,V2_lowvol_dev,v2,"{""id"": ""lowvol""}",2020-06-01..2024-12-31,net,0.0036,-0.252,5.6566,v2 pre-registered single signal
+2026-12-23,V2_lowvol_test,v2,"{""id"": ""lowvol""}",2025-01-01..2026-12-21,net,-0.7867,-0.3075,3.3384,v2 pre-registered single signal
+2026-12-23,V2_combined_base_dev,v2,"{""id"": ""combined_base""}",2020-06-01..2024-12-31,net,1.5441,-0.1145,11.5815,v2 combined book
+2026-12-23,V2_combined_base_test,v2,"{""id"": ""combined_base""}",2025-01-01..2026-12-21,net,1.0744,-0.1284,10.5344,v2 combined book
+2026-12-23,V2_combined_delay0_dev,v2,"{""id"": ""combined_delay0""}",2020-06-01..2024-12-31,net,1.6744,-0.1173,11.5813,v2 sensitivity check
+2026-12-23,V2_combined_delay0_test,v2,"{""id"": ""combined_delay0""}",2025-01-01..2026-12-21,net,1.199,-0.1277,10.5078,v2 sensitivity check
+2026-12-23,V2_combined_delay2_dev,v2,"{""id"": ""combined_delay2""}",2020-06-01..2024-12-31,net,1.419,-0.1091,11.5831,v2 sensitivity check
+2026-12-23,V2_combined_delay2_test,v2,"{""id"": ""combined_delay2""}",2025-01-01..2026-12-21,net,0.9941,-0.1285,10.5577,v2 sensitivity check
+2026-12-23,V2_combined_delay3_dev,v2,"{""id"": ""combined_delay3""}",2020-06-01..2024-12-31,net,1.3067,-0.1009,11.595,v2 sensitivity check
+2026-12-23,V2_combined_delay3_test,v2,"{""id"": ""combined_delay3""}",2025-01-01..2026-12-21,net,0.9505,-0.1306,10.5693,v2 sensitivity check
+2026-12-23,V2_combined_cost0_dev,v2,"{""id"": ""combined_cost0""}",2020-06-01..2024-12-31,net,1.7857,-0.1047,11.5815,v2 sensitivity check
+2026-12-23,V2_combined_cost0_test,v2,"{""id"": ""combined_cost0""}",2025-01-01..2026-12-21,net,1.3524,-0.1253,10.5344,v2 sensitivity check
+2026-12-23,V2_combined_cost2_dev,v2,"{""id"": ""combined_cost2""}",2020-06-01..2024-12-31,net,1.3109,-0.1238,11.5815,v2 sensitivity check
+2026-12-23,V2_combined_cost2_test,v2,"{""id"": ""combined_cost2""}",2025-01-01..2026-12-21,net,0.8235,-0.1314,10.5344,v2 sensitivity check
+2026-12-23,V2_combined_cost3_dev,v2,"{""id"": ""combined_cost3""}",2020-06-01..2024-12-31,net,1.0851,-0.1337,11.5815,v2 sensitivity check
+2026-12-23,V2_combined_cost3_test,v2,"{""id"": ""combined_cost3""}",2025-01-01..2026-12-21,net,0.5946,-0.1382,10.5344,v2 sensitivity check
+2026-12-23,V2_combined_kappa_x2_dev,v2,"{""id"": ""combined_kappa_x2""}",2020-06-01..2024-12-31,net,1.5393,-0.1459,17.2667,v2 sensitivity check
+2026-12-23,V2_combined_kappa_x2_test,v2,"{""id"": ""combined_kappa_x2""}",2025-01-01..2026-12-21,net,1.118,-0.1272,15.8448,v2 sensitivity check
+2026-12-23,V2_combined_kappa_half_dev,v2,"{""id"": ""combined_kappa_half""}",2020-06-01..2024-12-31,net,1.3886,-0.1126,7.3994,v2 sensitivity check
+2026-12-23,V2_combined_kappa_half_test,v2,"{""id"": ""combined_kappa_half""}",2025-01-01..2026-12-21,net,0.9308,-0.1399,6.627,v2 sensitivity check
+2026-12-23,V2_entry_10M_base_dev,v2,"{""id"": ""entry_10M_base""}",2020-06-01..2024-12-31,net,1.3161,-0.1309,12.7098,v2 sensitivity check
+2026-12-23,V2_entry_10M_base_test,v2,"{""id"": ""entry_10M_base""}",2025-01-01..2026-12-21,net,0.2421,-0.2897,11.4218,v2 sensitivity check
+2026-12-23,V2_entry_50M_base_dev,v2,"{""id"": ""entry_50M_base""}",2020-06-01..2024-12-31,net,1.7585,-0.0845,10.0435,v2 sensitivity check
+2026-12-23,V2_entry_50M_base_test,v2,"{""id"": ""entry_50M_base""}",2025-01-01..2026-12-21,net,1.474,-0.1093,9.6754,v2 sensitivity check
+2026-12-23,V2_entry_100M_base_dev,v2,"{""id"": ""entry_100M_base""}",2020-06-01..2024-12-31,net,1.1739,-0.098,8.3777,v2 sensitivity check
+2026-12-23,V2_entry_100M_base_test,v2,"{""id"": ""entry_100M_base""}",2025-01-01..2026-12-21,net,1.9518,-0.1016,9.0958,v2 sensitivity check
+2026-12-23,V2_aum_1M_base_dev,v2,"{""id"": ""aum_1M_base""}",2020-06-01..2024-12-31,net,1.7932,-0.1169,11.7818,v2 sensitivity check
+2026-12-23,V2_aum_1M_base_test,v2,"{""id"": ""aum_1M_base""}",2025-01-01..2026-12-21,net,1.0769,-0.1289,10.7186,v2 sensitivity check
+2026-12-23,V2_aum_50M_base_dev,v2,"{""id"": ""aum_50M_base""}",2020-06-01..2024-12-31,net,1.3394,-0.0801,10.1488,v2 sensitivity check
+2026-12-23,V2_aum_50M_base_test,v2,"{""id"": ""aum_50M_base""}",2025-01-01..2026-12-21,net,1.1817,-0.1206,9.3949,v2 sensitivity check
+2026-12-23,V2_aum_100M_base_dev,v2,"{""id"": ""aum_100M_base""}",2020-06-01..2024-12-31,net,1.1888,-0.0844,8.3278,v2 sensitivity check
+2026-12-23,V2_aum_100M_base_test,v2,"{""id"": ""aum_100M_base""}",2025-01-01..2026-12-21,net,1.1571,-0.1417,8.4146,v2 sensitivity check
+2026-12-23,V2_aum_250M_base_dev,v2,"{""id"": ""aum_250M_base""}",2020-06-01..2024-12-31,net,0.9482,-0.0983,5.5526,v2 sensitivity check
+2026-12-23,V2_aum_250M_base_test,v2,"{""id"": ""aum_250M_base""}",2025-01-01..2026-12-21,net,1.2742,-0.0936,6.2003,v2 sensitivity check
+2026-12-23,V2_aum_500M_base_dev,v2,"{""id"": ""aum_500M_base""}",2020-06-01..2024-12-31,net,0.9012,-0.0498,3.7716,v2 sensitivity check
+2026-12-23,V2_aum_500M_base_test,v2,"{""id"": ""aum_500M_base""}",2025-01-01..2026-12-21,net,0.9063,-0.0633,4.5395,v2 sensitivity check
+2026-12-23,V2_without_trend_base_dev,v2,"{""id"": ""without_trend_base""}",2020-06-01..2024-12-31,net,1.3024,-0.1291,10.711,v2 sensitivity check
+2026-12-23,V2_without_trend_base_test,v2,"{""id"": ""without_trend_base""}",2025-01-01..2026-12-21,net,0.5387,-0.1628,10.7763,v2 sensitivity check
+2026-12-23,V2_without_carry_base_dev,v2,"{""id"": ""without_carry_base""}",2020-06-01..2024-12-31,net,1.4199,-0.1245,11.5522,v2 sensitivity check
+2026-12-23,V2_without_carry_base_test,v2,"{""id"": ""without_carry_base""}",2025-01-01..2026-12-21,net,1.326,-0.132,10.4657,v2 sensitivity check
+2026-12-23,V2_without_flow_base_dev,v2,"{""id"": ""without_flow_base""}",2020-06-01..2024-12-31,net,1.1484,-0.1463,12.1645,v2 sensitivity check
+2026-12-23,V2_without_flow_base_test,v2,"{""id"": ""without_flow_base""}",2025-01-01..2026-12-21,net,0.3358,-0.1671,9.6866,v2 sensitivity check
+2026-12-23,V2_without_lowvol_base_dev,v2,"{""id"": ""without_lowvol_base""}",2020-06-01..2024-12-31,net,1.526,-0.1193,11.9495,v2 sensitivity check
+2026-12-23,V2_without_lowvol_base_test,v2,"{""id"": ""without_lowvol_base""}",2025-01-01..2026-12-21,net,1.5103,-0.1054,11.1647,v2 sensitivity check
