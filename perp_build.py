@@ -6,6 +6,7 @@ Outputs (data/processed/, gitignored):
   perp_adv.parquet       trailing 30d MEDIAN daily dollar volume (quote volume)
   perp_vol.parquet       trailing 30d daily return vol
   perp_funding.parquet   daily summed funding (fraction of notional)
+  perp_flow.parquet      taker-buy share of dollar volume, minus one half
   perp_universe.parquet  point-in-time tradable mask: perp listed that day AND
                          trailing-30d median dollar volume >= PERP_MIN_ADV
 
@@ -39,7 +40,7 @@ def noncrypto() -> set[str]:
 
 def main():
     exclude = noncrypto()
-    closes, qv, fund = {}, {}, {}
+    closes, qv, fund, taker = {}, {}, {}, {}
     skipped = 0
     for p in sorted(RAW.glob("*.parquet")):
         if p.stem in exclude:
@@ -51,6 +52,7 @@ def main():
             closes[name] = seg["close"]
             qv[name] = seg["quote_volume"]
             fund[name] = seg["funding"]
+            taker[name] = seg["taker_quote"]
     close = pd.DataFrame(closes).sort_index()
     close.index.name = "date"
     qvol = pd.DataFrame(qv).reindex(close.index)
@@ -72,6 +74,8 @@ def main():
     adv.to_parquet(out / "perp_adv.parquet")
     vol.to_parquet(out / "perp_vol.parquet")
     funding.to_parquet(out / "perp_funding.parquet")
+    flow = pd.DataFrame(taker).reindex(close.index) / qvol.where(qvol > 0) - 0.5
+    flow.to_parquet(out / "perp_flow.parquet")
     universe.to_parquet(out / "perp_universe.parquet")
 
     counts = universe.sum(axis=1)

@@ -11,7 +11,8 @@ perp actually paid. All public data, no keys:
     fapi endpoint for the current month (still-listed contracts only).
 
 Writes data/raw/perp/{BASE}.parquet with columns
-  open, high, low, close, volume, quote_volume, funding   (funding = sum of the day's
+  open, high, low, close, volume, quote_volume, trades, taker_quote, funding
+                                                          (funding = sum of the day's
   prints, a fraction of notional; longs PAY positive funding, shorts receive it)
 and data/processed/perp_manifest.json.
 
@@ -50,7 +51,15 @@ def _s() -> requests.Session:
 def _list(prefix: str, delimiter: str = "/", marker: str = "") -> list[str]:
     out = []
     while True:
-        r = _s().get(S3, params={"delimiter": delimiter, "prefix": prefix, "marker": marker}, timeout=30)
+        for attempt in range(4):
+            try:
+                r = _s().get(S3, params={"delimiter": delimiter, "prefix": prefix,
+                                         "marker": marker}, timeout=30)
+                break
+            except requests.RequestException:
+                if attempt == 3:
+                    raise
+                _local.s = requests.Session()
         r.raise_for_status()
         root = ElementTree.fromstring(r.content)
         out += [p.text for p in root.findall(f"{NS}CommonPrefixes/{NS}Prefix")]
@@ -61,7 +70,14 @@ def _list(prefix: str, delimiter: str = "/", marker: str = "") -> list[str]:
 
 
 def _csv(key: str, names=None) -> pd.DataFrame | None:
-    r = _s().get(f"{CDN}/{key}", timeout=60)
+    for attempt in range(4):                       # the CDN drops idle connections
+        try:
+            r = _s().get(f"{CDN}/{key}", timeout=60)
+            break
+        except requests.RequestException:
+            if attempt == 3:
+                raise
+            _local.s = requests.Session()
     if r.status_code != 200:
         return None
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf, zf.open(zf.namelist()[0]) as fh:
@@ -89,11 +105,16 @@ def fetch_one(base: str, symbol: str) -> dict:
     if not frames:
         return {"base": base, "rows": 0}
     k = pd.concat(frames, ignore_index=True)
+    k = k.rename(columns={"count": "trades_h", "taker_buy_quote_volume": "taker_quote_h"})
+    for col in ("trades", "taker_quote"):          # files with a header name these differently
+        if f"{col}_h" in k:
+            k[col] = k[col].fillna(k[f"{col}_h"]) if col in k else k[f"{col}_h"]
     k = k[pd.to_numeric(k["open_time"], errors="coerce").notna()]
     ts = pd.to_numeric(k["open_time"]).astype("int64")
     ts = ts.where(ts < 10**14, ts // 1000)
     k.index = pd.to_datetime(ts, unit="ms").dt.normalize()
-    px = k[["open", "high", "low", "close", "volume", "quote_volume"]].astype("float64")
+    px = k[["open", "high", "low", "close", "volume", "quote_volume",
+            "trades", "taker_quote"]].astype("float64")
     px = px[~px.index.duplicated(keep="last")].sort_index()
 
     fkeys = [x for x in _list(f"data/futures/um/monthly/fundingRate/{symbol}/", "") if x.endswith(".zip")]
