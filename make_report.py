@@ -84,6 +84,8 @@ def collect() -> tuple[dict, dict]:
         "HS_HI": f(hs.iloc[0], 1), "HS_LO": f(hs.iloc[-1]),
         "MK10": f(-float(np.median([x["v"][2] for x in data["markout"]])), 1),
         "Y26P": p(r["by_year"]["2026"]["price"], 1), "Y26F": p(r["by_year"]["2026"]["funding"], 1),
+        "CARRY_F": p(r["signals"]["carry"]["test"]["funding"]),
+        "LOWV_F": p(-r["signals"]["lowvol"]["test"]["funding"]),
         "WORST_D": p(min(r["worst_days"].values()), 1),
         "MONTHS": p(((1 + d["net"]).resample("ME").prod() > 1).mean()),
         "WORST_M": p((1 + d["net"]).resample("ME").prod().min() - 1, 1),
